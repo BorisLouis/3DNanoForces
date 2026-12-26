@@ -103,7 +103,7 @@ id = 9122;
 %%
 figure (1)
 clf
-id = 11790;
+id = 168;
 subplot(1,2,1)
 imagesc(histogram3D(:,:,end))
 hold on

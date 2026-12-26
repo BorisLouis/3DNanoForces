@@ -6,7 +6,7 @@
 
 minSize = 3;%number of frame the traces needs to last to be plotted.
 expTime = 0.01; %sec
-sizeParticles = 500; % diameter in nm
+sizeParticles = 200; % diameter in nm
 frameRate = 100;
 trailing = 20; %frame the traces stays in the movie
 

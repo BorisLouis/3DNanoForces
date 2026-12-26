@@ -2,7 +2,7 @@
 clear; clc;
 
 %%%%user input
-InputDirectory = 'C:\Users\sayan\OneDrive\Desktop\KU Leuven\data\200nm\data1\100kHz 5V';
+InputDirectory = 'F:\WoutVT\20251003_200nm_PS_BE_Only (100kHz 5V)\200nm_PS_100kHz_5V';
 load([InputDirectory '\' 'trackResults.mat']);
     beep on; beep; 
 %% User inputs
@@ -86,8 +86,6 @@ else
     z_end =2000;
 end
 
-
-
 z_div_num=z_end-z_start+1;
 max_time = max(AllPos(:,4));
 time_div_num = round(max_time*points_per_sec)+1;
@@ -104,10 +102,9 @@ for i = 1 : length(AllPos)
 end
 toc
 
-
-
 time=0:(1/points_per_sec):max_time;
 %time=(time(:)*30/max_time)';
+
 z=z_start:1:z_end;
 z_t=flipud(z_t);
  
@@ -125,6 +122,80 @@ set(gca,'fontweight','bold','LineWidth',2.5,'Box','on','XColor',[0,0,0],'YColor'
 ax = gca;
 ax.FontSize = 14; 
 ax.FontName='Times New Roman';
+%% Test Boris based on Flip Idea
+
+nData =sum(cellfun(@height,trackRes.traces));
+allData = zeros(nData(1),4);
+for i = 1:size(trackRes.traces,1)
+    coin = rand(1);
+    currTrace = trackRes.traces{i,1};
+    
+    id = find(allData(:,1)==0,1,'first');
+    allData(id:id+height(currTrace)-1,1) = currTrace.col;
+    allData(id:id+height(currTrace)-1,2) = currTrace.row;
+    allData(id:id+height(currTrace)-1,3) =currTrace.z;
+    allData(id:id+height(currTrace)-1,4) =currTrace.rT/1000;
+       
+end
+%4D temporal concentration plot
+stepZ = 100;
+stepXY = 200;
+stepT = 0.1; %100 = 1s at 10ms exposure time
+% edgesZ = linspace(min(allData(:,3)),max(allData(:,3)),stepZ);
+% edgesX = linspace(min(allData(:,1)),max(allData(:,2)),stepXY);
+% edgesY = linspace(min(allData(:,2)),max(allData(:,3)),stepXY);
+
+edgesT = min(allData(:,4)):stepT:max(allData(:,4));
+edgesZ = min(allData(:,3)):stepZ:max(allData(:,3));
+edgesX = min(allData(:,1)):stepXY:max(allData(:,1));
+edgesY = min(allData(:,2)):stepXY:max(allData(:,2));
+
+histogram4D = zeros(length(edgesY)-1,length(edgesX)-1,length(edgesZ)-1,length(edgesT));
+
+for j=1:length(edgesT)-1
+    for i = 1:length(edgesZ)-1
+        
+        currData = allData(and( ...
+            and(allData(:,3)>=edgesZ(i), allData(:,4)>=edgesT(j)),...
+            and(allData(:,3) <edgesZ(i+1),allData(:,4)<edgesT(j+1))),:);
+    
+        [histogram4D(:,:,i,j)] = histcounts2(currData(:,2),currData(:,1),edgesY,edgesX);
+        
+    end
+end
+
+
+figure
+hold on
+color = colormap("parula");
+
+vec = round(linspace(1,length(color),size(histogram4D,4)-8));
+
+col = color(vec,:);
+for i = 1:size(histogram4D,4)-8
+    
+    data(:,i) = squeeze(sum(sum(histogram4D(:,:,:,i),1),2))/100/10;%divided by the number of time unit per bin and the 10 movies
+
+    plot(edgesZ(1:end-1),data,'-o','color',col(i,:))
+    
+
+end
+colorbar
+axis square
+box on
+xlabel('z position')
+ylabel('Concentration')
+
+figure
+imagesc(flipud(data))
+set(gca, 'YDir','reverse')
+colormap('jet')
+
+
+
+
+
+
 %% Z Conc Pablo idea
 
 nData =sum(cellfun(@height,GoodPos));
