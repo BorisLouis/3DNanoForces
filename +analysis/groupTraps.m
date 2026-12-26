@@ -1,0 +1,14 @@
+function [events,traps] = groupTraps(events,p)
+%GROUPTRAPS gives all events at the same place the same trap number
+%   Events of one trap are at most 2 x p.trapRadius apart.
+%   traps : table with the center and number of events of each trap
+    if height(events) < 2
+        events.trap = ones(height(events),1);
+    else
+        events.trap = clusterdata([events.x events.y],'Linkage','complete',...
+            'Criterion','distance','Cutoff',2*p.trapRadius);
+    end
+    n     = accumarray(events.trap,1);
+    traps = table((1:numel(n))',accumarray(events.trap,events.x)./n,accumarray(events.trap,events.y)./n,n,...
+        'VariableNames',{'trap','x','y','events'});
+end

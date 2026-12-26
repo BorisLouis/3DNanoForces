@@ -1,0 +1,113 @@
+function p = defaultSettings()
+%DEFAULTSETTINGS default value of every setting of the analysis, with its meaning.
+%   Change values here for all scripts, or at the top of a script for that
+%   script only. All values are saved with the figures.
+%   Distances are in nm and times in s, unless stated otherwise.
+
+%% Experiment
+p.fieldOn        = 0;         % field switched on
+p.fieldOff       = 10;        % field switched off
+p.particleRadius = 30e-9;     % m, one value or one per color, for example [30e-9 100e-9]
+p.viscosity      = 1e-3;      % Pa.s
+p.density        = 19300;     % kg/m^3 (gold), only used for 'accForce'
+p.movies         = [];        % movies to analyze, [] = all
+
+%% Output
+p.outputFolder   = 'figures'; % folder created next to the data
+p.resolution     = 300;       % dpi of the png files
+p.saveFig        = true;      % also save MATLAB .fig files
+p.showFigures    = false;     % leave the figures open
+
+%% Reconnecting broken traces
+p.stitchMissing     = 2;      % max number of missing frames, 0 = do not reconnect
+p.stitchDistance    = 400;    % max distance over the gap
+p.stitchUnambiguous = true;   % skip a link when there is more than one candidate
+
+%% Alignment of the movies
+p.alignXY        = 'pattern'; % 'pattern', 'immobile', 'firstFrames' or 'none'
+p.alignZ         = 'immobile';% 'immobile', 'interface', 'firstFrames' or 'none'
+p.alignFrames    = 10;        % frames used by 'firstFrames'
+p.alignMaxShift  = 2000;      % largest XY shift, keep below half the trap spacing
+p.alignBin       = 100;       % pixel size of the maps compared by 'pattern'
+p.alignMinScore  = 0.1;       % lowest correlation accepted by 'pattern'
+p.alignMinSites  = 3;         % least immobile particles needed by 'immobile'
+p.interfaceRange = [300 2000];% where the interface is in the raw z
+p.interfaceBin   = 50;        % z bin to find it
+
+%% Excluding particles that do not move from the start
+p.immobileExclude  = true;
+p.immobileRadius   = 300;     % size of the place they stay in
+p.immobileStart    = 1;       % they are there within this time
+p.immobilePresence = 0.5;     % and in at least this fraction of the movie
+p.immobileBlock    = 0.5;     % time blocks used to calculate that fraction
+p.immobileInside   = 0.8;     % fraction of a trace that must be at that place
+
+%% Trapping
+p.trapCriterion  = 'confined';% 'confined' (stops moving), 'mask' (over a trapping area) or 'either'
+p.trapHeight     = 750;       % max distance to the interface
+p.trapMinFrames  = 15;        % least consecutive frames in the trap
+p.trapMinFree    = 2;         % frames seen before trapping to count as an arrival
+p.trapMaxBreak   = 2;         % frames out of the trap that are ignored
+p.confineRadius  = 150;       % RMS XY movement below which a particle is trapped
+p.confineFrames  = 10;        % in a window of this many frames
+p.trapRadius     = 500;       % events closer than twice this are in the same trap
+p.trapControl    = 2000;      % the same search is done this far below the interface, to count false events
+p.rejoinTime     = 0.5;       % a particle lost in a trap and seen again there within this time is one event
+p.maskBin        = 200;       % pixel of the trap mask
+p.maskFactor     = 3;         % density in a trap relative to the median density
+p.maskMinArea    = 4;         % pixels
+p.rateBin        = 1;         % time bin of the trapping rate
+p.arrivalsOnly   = false;     % true: only count particles seen moving before they are trapped
+p.dwellBin       = 0.25;      % time bin of the time in the trap
+p.releaseBin     = 0.1;       % time bin after the field is switched off
+p.singleTrapRange= 5000;      % XY range of the plot with all events as one trap
+p.approachTime   = 0.5;       % time shown before and after trapping
+p.approachBin    = 0.02;
+
+%% Traces
+p.traceMinFrames = 10;        % shortest trace that is used
+p.traceFraction  = 1;         % fraction of the traces to plot
+p.timeColor      = 'relative';% 'relative' or 'elapsed' in each trace, or 'movie'
+p.traceLimits    = [];        % [xmin xmax ymin ymax zmin zmax] in um, [] = all
+p.lineWidth      = 0.5;
+p.selectedTraces = [];        % trace numbers to show, [] = the longest ones
+p.nExamples      = 5;         % number of examples
+p.makeMovie      = false;     % animated gif of the traces
+p.movieFrames    = [1 200];   % first and last frame of the gif
+p.movieTail      = 20;        % frames shown behind each particle
+p.movieRate      = 20;        % frames per second
+
+%% Density and concentration
+p.zRange            = [-4000 500];  % z range relative to the interface
+p.densityBinXY      = 200;
+p.sliceThickness    = 750;    % thickness of the slices of the 3D histogram
+p.densityPercentile = 99;     % upper end of the color scale
+p.surfaceBin        = [400 200]; % XY and z bin of the 3D surface
+p.surfacePercentile = 90;     % the surface holds the bins above this percentile
+p.heatmapBinT       = 0.1;
+p.heatmapBinZ       = 100;
+p.heatmapPercentile = 99;
+p.profileBinT       = 1;
+p.profileBinZ       = 200;
+p.controlFolder     = '';     % folder with control movies (particle.mat), '' = none
+p.controlVolume     = [];     % um^3 imaged in the control movies
+
+%% Velocity and force
+p.quantity       = 'speed';   % 'speed', 'dragForce' or 'accForce'
+p.fieldWindow    = [0 10];    % time window that is used
+p.fieldPlanes    = {'xy','xz','yz'};
+p.fieldAngle     = 0;         % degrees, rotation around z before averaging
+p.fieldBinXY     = 2000;
+p.fieldBinZ      = 250;
+p.trapFieldBin   = [250 250]; % distance and z bin around a trap
+p.fieldMinCount  = 30;        % least vectors in a bin
+p.streamlines    = true;
+p.maxArrows      = 2000;      % arrows in the 3D plot
+p.arrowLength    = 1000;      % length of the largest arrow
+p.violinBins     = 60;
+
+%% Two colors
+p.colorAlign     = 'pattern'; % 'pattern', 'immobile', 'fixed' or 'none'
+p.colorShift     = [0 0];     % X and Y offset of color 2, for 'fixed'
+p.chanceShift    = 3000;      % displacement used to estimate accidental pairs
+end
