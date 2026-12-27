@@ -9,11 +9,4 @@ p.particleRadius = 30e-9;       % m
 p.fieldOff       = 10;          % s
 
 %% Analysis
-data = prep.prepareTracks(file,p);
-io.saveFigure(plots.alignmentCheck(data,p),data,'alignment',p);
-pipeline.traces(data,p);
-pipeline.density(data,p);
-data = pipeline.trapping(data,p);
-data = pipeline.velocityField(data,p);
-io.exportHdf5(data,p);
-io.saveSettings(data,p);
+data = pipeline.oneColor(file,p);

@@ -7,7 +7,7 @@ function data = prepareTracks(file,p)
 %   data.tracks   : localizations used in the analysis
 %   data.immobile : localizations of the excluded immobile particles
 %   data.info     : dataset information, including the alignment
-    [folder,name] = fileparts(file);
+    [folder,name] = fileparts(char(file));
     source = dir(file);
     assert(~isempty(source),'File not found: %s',file);
     tag.info.folder = folder; tag.info.name = name;
@@ -15,7 +15,7 @@ function data = prepareTracks(file,p)
 
     isPrep = startsWith(fieldnames(p),{'stitch','align','immobile','interface','movies'});
     names  = fieldnames(p);
-    key    = jsonencode({'with intensity',rmfield(p,names(~isPrep)),source.bytes,source.datenum});
+    key    = jsonencode({'time from frames',rmfield(p,names(~isPrep)),source.bytes,source.datenum});
     if isfile(cache)
         S = load(cache);
         if isfield(S,'key') && strcmp(S.key,key)
@@ -25,7 +25,7 @@ function data = prepareTracks(file,p)
         end
     end
 
-    data  = io.loadTracks(file,p.movies);
+    data  = io.loadTracks(char(file),p.movies);
     nRaw  = numel(unique(data.tracks.trace));
     data.info.immobileSites = prep.findImmobile(data.tracks,p);
     data  = prep.alignMovies(data,p);

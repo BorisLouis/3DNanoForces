@@ -5,7 +5,7 @@ function p = defaultSettings()
 %   Distances are in nm and times in s, unless stated otherwise.
 
 %% Experiment
-p.fieldDelay     = 'release'; % time in the movie when the field is switched on: a value, one per movie, or 'release' (found from the release)
+p.fieldDelay     = 'release'; % time in the movie when the field is switched on: a value, one per movie, 'release' (found from the release) or 'firstSeen' (first particle seen)
 p.fieldOn        = 0;         % after this alignment t = 0 is field on
 p.fieldOff       = 10;        % field switched off, so also how long it is on
 p.phases         = [0 10];    % limits of the parts with a different field, for example [0 5 10] for 5 s at 7 MHz and then 5 s at 1 MHz
@@ -43,20 +43,22 @@ p.immobileRadius   = 300;     % size of the place they stay in
 p.immobileStart    = 1;       % they are there within this time
 p.immobilePresence = 0.5;     % and in at least this fraction of the movie
 p.immobileBlock    = 0.5;     % time blocks used to calculate that fraction
+p.immobileEnd      = 0;       % if > 0, they must also be there in the last seconds of the movie, after the field is off
 p.stuckSeen        = 0.25;    % a trapping event at such a place is the immobile particle itself if that is seen separately in less than this fraction of the event
 p.immobileInside   = 0.8;     % fraction of a trace that must be at that place
 
 %% Trapping
-p.trapCriterion  = 'confined';% 'confined' (stops moving), 'mask' (over a trapping area) or 'either'
+p.trapCriterion  = 'confined';% 'confined' (stops moving), 'line' (stops, or only slides along a line), 'mask' (over a trapping area) or 'either'
 p.trapHeight     = 750;       % max distance to the interface
 p.trapMinFrames  = 25;        % least consecutive frames in the trap
 p.trapMinFree    = 2;         % frames seen before trapping to count as an arrival
 p.trapMaxBreak   = 2;         % frames out of the trap that are ignored
 p.confineRadius  = 120;       % RMS XY movement below which a particle is trapped
 p.confineFrames  = 15;        % in a window of this many frames
+p.lineFrames     = 50;        % the same for 'line', shorter windows give false events
 p.trapRadius     = 500;       % events closer than twice this are in the same trap
 p.trapControl    = 2000;      % the same search is done this far below the interface, to count false events
-p.rejoinTime     = 0.5;       % a particle lost in a trap and seen again there within this time is one event
+p.rejoinTime     = 0.5;       % a trapped particle that is lost is still the same event if its trap is never empty for longer than this
 p.maskBin        = 200;       % pixel of the trap mask
 p.maskFactor     = 3;         % density in a trap relative to the median density
 p.maskMinArea    = 4;         % pixels
@@ -98,7 +100,7 @@ p.controlVolume     = [];     % um^3 imaged in the control movies
 
 %% Velocity and force
 p.quantity       = 'speed';   % 'speed', 'dragForce' or 'accForce'
-p.fieldWindow    = [0 10];    % time window that is used
+p.fieldWindow    = [];        % time window that is used, [] = while the field is on
 p.fieldPlanes    = {'xy','xz','yz'};
 p.fieldAngle     = 0;         % degrees, rotation around z before averaging
 p.fieldBinXY     = 2000;
@@ -109,6 +111,13 @@ p.streamlines    = true;
 p.maxArrows      = 2000;      % arrows in the 3D plot
 p.arrowLength    = 1000;      % length of the largest arrow
 p.violinBins     = 60;
+
+%% Comparison of conditions
+p.compareBinT    = 0.1;       % time bin
+p.bulkRange      = [-2500 -1000]; % z range where the concentration of free particles is measured
+p.bulkTime       = 1;         % in this time after the field is switched on
+p.releaseMargin  = 0.5;       % particles in a trap this long before the field is off are followed after it
+p.stuckTime      = 2;         % a particle still in the trap this long after the field is off is stuck
 
 %% Two colors
 p.colorAlign     = 'pattern'; % 'pattern', 'immobile', 'fixed' or 'none'

@@ -4,7 +4,9 @@ function data = loadTracks(file,movies)
 %   movies : IDs of the movies to keep, [] keeps all
 %   data.tracks : table with x,y,z (nm), frame, time (s), intensity,
 %                 movie, trace.
-%                 Sorted by trace, then by frame.
+%                 Sorted by trace, then by frame. The time is frame number x
+%                 frame time, because the recorded time of single frames can be
+%                 off by up to a second when the computer was busy.
 %   data.info   : name, folder, movies, frameTime (s), fieldOfView (nm)
     S       = load(file,'trackRes');
     traces  = S.trackRes.traces;
@@ -29,6 +31,10 @@ function data = loadTracks(file,movies)
     data.info.folder      = folder;
     data.info.movies      = unique(movieID)';
     data.info.frameTime   = median(diff(unique(data.tracks.time(data.tracks.movie == movieID(1)))));
+    for m = data.info.movies
+        in = data.tracks.movie == m; t = double(data.tracks.frame(in))*data.info.frameTime;
+        data.tracks.time(in) = t+median(data.tracks.time(in)-t);
+    end
     data.info.fieldOfView = [min(all(:,1:2)); max(all(:,1:2))]; %[xmin ymin; xmax ymax]
 end
 

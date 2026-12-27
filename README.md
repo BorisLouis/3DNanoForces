@@ -21,6 +21,7 @@ The main folder holds the current analysis code, for data with one or two colors
 | --- | --- |
 | `mainPipeline.m` | Everything below, for a dataset with one color, plus an alignment check and an HDF5 export |
 | `mainMulticolor.m` | Everything below for two colors side by side, plus which color is captured, the traps that hold one or both colors, and the sequence of particles in each trap |
+| `mainSeries.m` | The analysis of `mainPipeline.m` for many datasets, and a comparison of the voltages and frequencies |
 | `mainPlotTraces.m` | Traces in 3D with time color coding, single traces, animated GIF |
 | `mainDensity.m` | 3D histogram at different depths, interface map, 3D surface, heatmap of z, time and concentration, concentration profiles, control concentration |
 | `mainTrapping.m` | Trapping events per second and cumulative, time in the trap, all events as if there was only one trap, release after the field is switched off |
@@ -32,13 +33,22 @@ All settings, with their units and meaning, are in `defaultSettings.m`. Change a
 
 **Preprocessing** (`prep.prepareTracks`, called by every script). The result is stored in the `figures` folder and used again until the data or the preprocessing settings change.
 
-1. Immobile particles are found: places that are occupied from the start and for most of the movie.
+1. Immobile particles are found: places that are occupied from the start and for most of the movie. If the field is on from the start, a particle that is trapped very early looks the same. Set `p.immobileEnd = 1` to also ask that the particle is still there at the end, after the field is switched off.
 2. Movies are aligned in XY and Z, and z = 0 is set at the interface. In XY you can choose the density pattern, the immobile particles, the mean position in the first frames, or nothing. In Z you can choose the immobile particles, the peak of the height distribution, the first frames, or nothing.
 3. Broken traces are reconnected, if few frames are missing, the distance is small, and there is only one candidate.
 4. Traces of immobile particles are excluded. Particles that arrive later and then stop moving are kept.
-5. t = 0 is set at the moment the field is switched on, for every movie. By default this is found from the release: the moment particles leave the interface, minus the time the field is on (`p.fieldOff`). Particles need some time to leave, so expect an error of up to about 0.5 s. If you know the delay, give it in `p.fieldDelay`.
+5. t = 0 is set at the moment the field is switched on, for every movie. By default this is found from the release: the moment particles leave the interface, minus the time the field is on (`p.fieldOff`). Particles need some time to leave, so expect an error of up to about 0.5 s. If you know the delay, give it in `p.fieldDelay`. If nothing is visible before the field is switched on, use `p.fieldDelay = 'firstSeen'`: the first particle seen marks the start.
 
-**Trapping.** A particle is trapped when it is close to the interface and stays at one place in XY for a minimum number of consecutive frames. Being over a trapping area can be used instead of, or next to, staying at one place (`p.trapCriterion`). If a particle is lost in a trap and seen again there shortly after, this counts as one event. The column `arrival` in the events table tells if the particle was seen moving before it was trapped. The printed summary also gives a control: the number of events that the same search finds below the interface, away from the traps. If this is not much lower than the real number, use stricter settings.
+**Trapping.** A particle is trapped when it is close to the interface and stays at one place in XY for a minimum number of consecutive frames. Being over a trapping area can be used instead of, or next to, staying at one place (`p.trapCriterion`). If the trace of a trapped particle breaks, this stays one event as long as the trap is never empty for longer than `p.rejoinTime`. The column `arrival` in the events table tells if the particle was seen moving before it was trapped. The printed summary also gives a control: the number of events that the same search finds below the interface, away from the traps. If this is not much lower than the real number, use stricter settings.
+
+**Comparing voltages and frequencies** (`mainSeries.m`). Put the datasets of one session in one subfolder. The name of the subfolder starts with the particle diameter, and the file names hold the frequency and the voltage, for example `200 nm session 1/trackResults3_5MHz3V.mat` for 3.5 MHz and 3 V. Datasets of one session in which only the voltage or only the frequency changes form a series. The figures and a table with all numbers are saved in the `figures` folder of the main folder:
+
+- `..._trapping_over_time`: cumulative trapping events, the same divided by the concentration, particles in traps at the same time, and all particles near the interface. Lines are the mean of the movies, bands the standard error.
+- `all_series_trends`: trapping rate, rate divided by the concentration, time in the trap, and the fraction that stays in the trap after the field is switched off.
+
+At some voltages and frequencies the particles are not held at a point but on a line, along which they slide. With `p.trapCriterion = 'line'` such a particle counts as one event. A particle held at a point is found as before, so all conditions can be compared.
+
+The concentration is measured away from the interface just after the field is switched on. It differs between sessions, so compare sessions with the normalized values only.
 
 **Two colors.** One XY offset is used for all movies, and the interface is at z = 0 in both colors. Traps are listed as `only color 1`, `only color 2`, `both together` or `both in turn`. The numbers expected by chance come from displacing one color.
 

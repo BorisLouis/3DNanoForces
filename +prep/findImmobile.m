@@ -1,7 +1,10 @@
 function sites = findImmobile(tracks,p)
 %FINDIMMOBILE finds particles that sit at one place from the start of a movie.
 %   A site is immobile when it is occupied within the first p.immobileStart
-%   seconds and in at least a fraction p.immobilePresence of the movie.
+%   seconds in which particles are seen and in at least a fraction
+%   p.immobilePresence of the movie. If p.immobileEnd > 0 it must also be
+%   occupied in the last p.immobileEnd seconds, so after the field is
+%   switched off. Otherwise it was a trapped particle that was released.
 %   This works on positions, so it does not matter if the trace is broken.
 %   sites : table with movie, x, y, z (nm) and the fraction of time occupied
     bin   = p.immobileRadius*2/3;
@@ -9,6 +12,8 @@ function sites = findImmobile(tracks,p)
         'VariableNames',{'movie','x','y','z','presence'});
     for m = unique(tracks.movie)'
         T      = tracks(tracks.movie == m,:);
+        T.time = T.time-min(T.time);                      %from the first particle seen
+        late   = T.time >= max(T.time)-p.immobileEnd;
         origin = min([T.x T.y]);
         idx    = floor(([T.x T.y]-origin)/bin)+1;
         block  = floor(T.time/p.immobileBlock)+1;
@@ -29,7 +34,8 @@ function sites = findImmobile(tracks,p)
             if ~any(in), continue, end
             presenceHere = numel(unique(block(in)))/sz(3);
             isNew = ~any(sites.movie == m & hypot(sites.x-c(1),sites.y-c(2)) < p.immobileRadius);
-            if isNew && presenceHere >= p.immobilePresence && min(T.time(in)) <= p.immobileStart
+            stays = p.immobileEnd == 0 || any(in & late);
+            if isNew && stays && presenceHere >= p.immobilePresence && min(T.time(in)) <= p.immobileStart
                 sites(end+1,:) = {m,c(1),c(2),median(T.z(in)),presenceHere}; %#ok<AGROW>
             end
         end

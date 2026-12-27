@@ -3,6 +3,9 @@ function events = findTrapEvents(tracks,mask,p)
 %   A particle is trapped while it is within p.trapHeight of the interface
 %   and, depending on p.trapCriterion:
 %       'confined' it stays within p.confineRadius (it stopped moving)
+%       'line'     it stays within p.confineRadius in at least one direction,
+%                  so it is held at a point or on a line along which it can
+%                  slide, such as the edge of an electrode
 %       'mask'     it is over a trapping area, see analysis.trapMask
 %       'either'   one of both
 %   for at least p.trapMinFrames frames. Interruptions of up to
@@ -20,6 +23,7 @@ function events = findTrapEvents(tracks,mask,p)
     confined = isConfined(T,p);
     switch p.trapCriterion
         case 'confined', inTrap = near & confined;
+        case 'line',     inTrap = near & onLine(T,p);
         case 'mask',     inTrap = near & overMask(T,mask);
         case 'either',   inTrap = near & (confined | overMask(T,mask));
         otherwise, error('Unknown trapping criterion: %s',p.trapCriterion);
@@ -53,7 +57,7 @@ function events = findTrapEvents(tracks,mask,p)
             T.time(rows(i,1)),T.time(rows(i,2)),logical(rows(i,3)),logical(rows(i,4)),rows(i,1),rows(i,2)};
     end
     events = events(events.tStart >= p.fieldOn & events.tStart <= p.fieldOff,:);
-    events = rejoinEvents(events,p);
+    events = rejoinEvents(events,T,p);
 end
 
 function confined = isConfined(T,p)
@@ -70,6 +74,21 @@ function confined = isConfined(T,p)
     end
 end
 
+function held = onLine(T,p)
+    %RMS width in the narrowest direction in a moving window
+    held         = false(height(T),1);
+    [first,last] = analysis.traceLimits(T.trace);
+    n            = p.lineFrames;
+    for i = find(last-first+1 >= max(p.trapMinFrames,n))'
+        r     = first(i):last(i); x = T.x(r)-T.x(r(1)); y = T.y(r)-T.y(r(1));
+        vx    = movvar(x,n,1); vy = movvar(y,n,1);
+        vxy   = movmean(x.*y,n)-movmean(x,n).*movmean(y,n);
+        width = sqrt(max(0,(vx+vy)/2-sqrt((vx-vy).^2/4+vxy.^2)));
+        full  = false(numel(r),1); full(ceil(n/2):end-floor(n/2)) = true;  %only complete windows
+        held(r) = movmax(width <= p.confineRadius & full,n);
+    end
+end
+
 function in = overMask(T,mask)
     ix = discretize(T.x,mask.x); iy = discretize(T.y,mask.y);
     ok = ~isnan(ix) & ~isnan(iy);
@@ -77,21 +96,38 @@ function in = overMask(T,mask)
     in(ok) = mask.image(sub2ind(size(mask.image),iy(ok),ix(ok)));
 end
 
-function events = rejoinEvents(events,p)
-    %an event without arrival, at the place where another particle just
-    %disappeared, is the same particle seen again
+function events = rejoinEvents(events,T,p)
+    %an event without arrival is the same particle as the last one at that
+    %place, if the trap was never empty for longer than p.rejoinTime in between.
+    %On a line it can have moved on, so there the place where it was last seen counts.
     events = sortrows(events,{'movie','tStart'});
     keep   = true(height(events),1);
-    for i = 1:height(events)
-        if events.arrival(i), continue, end
-        j = find(keep & events.movie == events.movie(i) & ~events.ended & (1:height(events))' < i & ...
-            events.tStart(i)-events.tEnd >= 0 & events.tStart(i)-events.tEnd <= p.rejoinTime & ...
-            hypot(events.x-events.x(i),events.y-events.y(i)) <= p.trapRadius,1,'last');
-        if ~isempty(j)
-            keep(i)         = false;
-            events.tEnd(j)  = events.tEnd(i);
-            events.ended(j) = events.ended(i);
+    slides = strcmp(p.trapCriterion,'line');
+    from   = [T.x(events.firstRow) T.y(events.firstRow)];
+    to     = [T.x(events.lastRow)  T.y(events.lastRow)];
+    T      = T(abs(T.z) <= p.trapHeight,{'movie','x','y','time'});
+    for m = unique(events.movie)'
+        L = T(T.movie == m,:);
+        for i = find(events.movie == m & ~events.arrival)'
+            before = keep & events.movie == m & (1:height(events))' < i & events.tEnd <= events.tStart(i);
+            moved  = hypot(to(:,1)-from(i,1),to(:,2)-from(i,2));
+            next   = find(before & slides & moved <= 2*p.trapRadius & events.tStart(i)-events.tEnd <= p.rejoinTime);
+            if ~isempty(next)
+                [~,k] = min(moved(next)); [events,to] = join(events,to,next(k),i); keep(i) = false; continue
+            end
+            j = find(before & hypot(events.x-events.x(i),events.y-events.y(i)) <= p.trapRadius);
+            if isempty(j), continue, end
+            [~,k] = max(events.tEnd(j)); j = j(k);
+            in    = L.time > events.tEnd(j) & L.time < events.tStart(i) & ...
+                    hypot(L.x-events.x(i),L.y-events.y(i)) <= p.trapRadius;
+            if max(diff([events.tEnd(j); sort(L.time(in)); events.tStart(i)])) <= p.rejoinTime
+                [events,to] = join(events,to,j,i); keep(i) = false;
+            end
         end
     end
     events = events(keep,:);
+end
+
+function [events,to] = join(events,to,j,i)
+    events.tEnd(j) = events.tEnd(i); events.ended(j) = events.ended(i); to(j,:) = to(i,:);
 end
