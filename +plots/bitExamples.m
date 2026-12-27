@@ -1,7 +1,8 @@
 function fig = bitExamples(data,traps,bits,p)
 %BITEXAMPLES sequence of particles in single traps, one column per trap
-%   Top    : intensity of the trap in both channels with the levels found,
-%            each step up is one more particle
+%   Top    : intensity of the trap in both channels with the levels found.
+%            Each step up is one more particle on top of those already there,
+%            each step down is a loss
 %   Middle : one bar per particle, in order of arrival. A black arrow at the
 %            end means that a particle was tracked on its way out
 %   Bottom : distance of the tracked particles to the trap
@@ -14,9 +15,9 @@ function fig = bitExamples(data,traps,bits,p)
             S     = multicolor.trapSignal(data,trap,c,p);
             b     = own(own.color == c,:);
             plot(ax(1),S.time,S.intensity,'.','Color',[colors(c,:)*0.5+0.5],'MarkerSize',4);
-            edges = [b.time; p.fieldOff];
-            for k = 1:height(b)
-                if b.level(k) > 0, plot(ax(1),edges(k:k+1),b.level([k k]),'-','Color',colors(c,:),'LineWidth',2.5); end
+            %connected levels: a step up is one more particle on top of the others
+            if ~isempty(b)
+                stairs(ax(1),[b.time(1); b.time; p.fieldOff],[0; b.level; b.level(end)],'-','Color',colors(c,:),'LineWidth',2.5);
             end
             T = data(c).tracks(data(c).tracks.movie == trap.movie,:);
             d = hypot(T.x-trap.x,T.y-trap.y); near = d <= p.trapRadius & abs(T.z) <= p.trapHeight;
