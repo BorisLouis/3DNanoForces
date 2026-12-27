@@ -2,7 +2,8 @@ function data = loadTracks(file,movies)
 %LOADTRACKS loads a trackResults file and puts all localizations in one table.
 %   data = io.loadTracks(file,movies)
 %   movies : IDs of the movies to keep, [] keeps all
-%   data.tracks : table with x,y,z (nm), frame, time (s), movie, trace.
+%   data.tracks : table with x,y,z (nm), frame, time (s), intensity,
+%                 movie, trace.
 %                 Sorted by trace, then by frame.
 %   data.info   : name, folder, movies, frameTime (s), fieldOfView (nm)
     S       = load(file,'trackRes');
@@ -15,11 +16,11 @@ function data = loadTracks(file,movies)
     assert(~isempty(traces),'No traces found in %s for the requested movies',file);
 
     nPoints = cellfun(@height,traces(:,1));
-    all     = cellfun(@(t) [t.col t.row t.z t.t t.rT/1000],traces(:,1),'UniformOutput',false);
+    all     = cellfun(@(t) [t.col t.row t.z t.t t.rT/1000 intensityOf(t)],traces(:,1),'UniformOutput',false);
     all     = vertcat(all{:});
     number  = repelem((1:numel(nPoints))',nPoints,1);
     data.tracks = array2table([all, movieID(number), number],...
-        'VariableNames',{'x','y','z','frame','time','movie','trace'});
+        'VariableNames',{'x','y','z','frame','time','intensity','movie','trace'});
     data.tracks = sortrows(data.tracks,{'trace','frame'});
 
     [folder,name]         = fileparts(file);
@@ -29,4 +30,9 @@ function data = loadTracks(file,movies)
     data.info.movies      = unique(movieID)';
     data.info.frameTime   = median(diff(unique(data.tracks.time(data.tracks.movie == movieID(1)))));
     data.info.fieldOfView = [min(all(:,1:2)); max(all(:,1:2))]; %[xmin ymin; xmax ymax]
+end
+
+function v = intensityOf(t)
+    v = NaN(height(t),1);
+    if ismember('intensity',t.Properties.VariableNames), v = t.intensity; end
 end

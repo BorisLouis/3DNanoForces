@@ -5,8 +5,11 @@ function p = defaultSettings()
 %   Distances are in nm and times in s, unless stated otherwise.
 
 %% Experiment
-p.fieldOn        = 0;         % field switched on
-p.fieldOff       = 10;        % field switched off
+p.fieldDelay     = 'release'; % time in the movie when the field is switched on: a value, one per movie, or 'release' (found from the release)
+p.fieldOn        = 0;         % after this alignment t = 0 is field on
+p.fieldOff       = 10;        % field switched off, so also how long it is on
+p.phases         = [0 10];    % limits of the parts with a different field, for example [0 5 10] for 5 s at 7 MHz and then 5 s at 1 MHz
+p.releaseMinDrop = 0.1;       % least drop of the share of particles near the interface to accept a release
 p.particleRadius = 30e-9;     % m, one value or one per color, for example [30e-9 100e-9]
 p.viscosity      = 1e-3;      % Pa.s
 p.density        = 19300;     % kg/m^3 (gold), only used for 'accForce'
@@ -45,11 +48,11 @@ p.immobileInside   = 0.8;     % fraction of a trace that must be at that place
 %% Trapping
 p.trapCriterion  = 'confined';% 'confined' (stops moving), 'mask' (over a trapping area) or 'either'
 p.trapHeight     = 750;       % max distance to the interface
-p.trapMinFrames  = 15;        % least consecutive frames in the trap
+p.trapMinFrames  = 25;        % least consecutive frames in the trap
 p.trapMinFree    = 2;         % frames seen before trapping to count as an arrival
 p.trapMaxBreak   = 2;         % frames out of the trap that are ignored
-p.confineRadius  = 150;       % RMS XY movement below which a particle is trapped
-p.confineFrames  = 10;        % in a window of this many frames
+p.confineRadius  = 120;       % RMS XY movement below which a particle is trapped
+p.confineFrames  = 15;        % in a window of this many frames
 p.trapRadius     = 500;       % events closer than twice this are in the same trap
 p.trapControl    = 2000;      % the same search is done this far below the interface, to count false events
 p.rejoinTime     = 0.5;       % a particle lost in a trap and seen again there within this time is one event
@@ -109,5 +112,25 @@ p.violinBins     = 60;
 %% Two colors
 p.colorAlign     = 'pattern'; % 'pattern', 'immobile', 'fixed' or 'none'
 p.colorShift     = [0 0];     % X and Y offset of color 2, for 'fixed'
+p.ghostLeak      = 'auto';    % part of the intensity of color 2 that is seen in channel 1: 'auto', a value, or 0 = do not correct
+p.ghostDistance  = 300;       % a ghost is within this distance of the color 2 particle
+p.ghostFrames    = 5;         % color 2 may be missed in this many frames
+p.ghostPresence  = 0.5;       % in at least this fraction of the trace
+p.ghostFactor    = 1.5;       % brighter than this times the leak is a real particle
+p.ghostMinShare  = 0.02;      % 'auto' only corrects when more than this fraction of the traces is always together with color 2
 p.chanceShift    = 3000;      % displacement used to estimate accidental pairs
+
+%% Two colors near the interface
+p.wallBinT       = 0.5;       % time bin
+p.wallLag        = 15;        % longest interval (frames) of the distance covered along X and Y
+
+%% Sequence of particles in one trap (bits)
+p.bitMinFrames   = 25;        % least localizations at one intensity level
+p.bitStep        = 0.4;       % least intensity of a particle in a trap, relative to a free particle of that color
+p.bitRelative    = 0.2;       % least step relative to the intensity already in the trap
+p.bitNoise       = 1.5;       % and relative to the noise
+p.bitTogether    = 0.1;       % colors that arrive within this time arrive together, written 1+2
+p.bitGap         = 1;         % a color that is not seen for longer than this has left the trap
+p.bitRange       = 4000;      % distance to the trap shown in the examples
+p.bitApproach    = 1;         % an arrival is confirmed if a particle is tracked into the trap within this time
 end

@@ -5,10 +5,13 @@ function n = chanceLevel(data,p)
 %   n : [both together, both in turn], mean over the directions
     n = zeros(4,2);
     directions = p.chanceShift*[1 0; -1 0; 0 1; 0 -1];
+    data(1).info.ghosts.leak = 0;                          %nothing leaks from a displaced particle
     for i = 1:4
         moved = data;
-        moved(2).events.x = data(2).events.x+directions(i,1);
-        moved(2).events.y = data(2).events.y+directions(i,2);
+        for name = {'events','tracks'}
+            moved(2).(name{1}).x = data(2).(name{1}).x+directions(i,1);
+            moved(2).(name{1}).y = data(2).(name{1}).y+directions(i,2);
+        end
         traps  = multicolor.compareTraps(moved,p);
         n(i,:) = [sum(traps.kind == "both together") sum(traps.kind == "both in turn")];
     end

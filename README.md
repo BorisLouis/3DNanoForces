@@ -20,7 +20,7 @@ The main folder holds the current analysis code, for data with one or two colors
 | Script | What it does |
 | --- | --- |
 | `mainPipeline.m` | Everything below, for a dataset with one color, plus an alignment check and an HDF5 export |
-| `mainMulticolor.m` | Everything below for two colors side by side, plus the traps that hold one or both colors |
+| `mainMulticolor.m` | Everything below for two colors side by side, plus which color is captured, the traps that hold one or both colors, and the sequence of particles in each trap |
 | `mainPlotTraces.m` | Traces in 3D with time color coding, single traces, animated GIF |
 | `mainDensity.m` | 3D histogram at different depths, interface map, 3D surface, heatmap of z, time and concentration, concentration profiles, control concentration |
 | `mainTrapping.m` | Trapping events per second and cumulative, time in the trap, all events as if there was only one trap, release after the field is switched off |
@@ -36,10 +36,17 @@ All settings, with their units and meaning, are in `defaultSettings.m`. Change a
 2. Movies are aligned in XY and Z, and z = 0 is set at the interface. In XY you can choose the density pattern, the immobile particles, the mean position in the first frames, or nothing. In Z you can choose the immobile particles, the peak of the height distribution, the first frames, or nothing.
 3. Broken traces are reconnected, if few frames are missing, the distance is small, and there is only one candidate.
 4. Traces of immobile particles are excluded. Particles that arrive later and then stop moving are kept.
+5. t = 0 is set at the moment the field is switched on, for every movie. By default this is found from the release: the moment particles leave the interface, minus the time the field is on (`p.fieldOff`). Particles need some time to leave, so expect an error of up to about 0.5 s. If you know the delay, give it in `p.fieldDelay`.
 
 **Trapping.** A particle is trapped when it is close to the interface and stays at one place in XY for a minimum number of consecutive frames. Being over a trapping area can be used instead of, or next to, staying at one place (`p.trapCriterion`). If a particle is lost in a trap and seen again there shortly after, this counts as one event. The column `arrival` in the events table tells if the particle was seen moving before it was trapped. The printed summary also gives a control: the number of events that the same search finds below the interface, away from the traps. If this is not much lower than the real number, use stricter settings.
 
-**Two colors.** One XY offset is used for all movies, and the interface is at z = 0 in both colors. Traps are listed as `only color 1`, `only color 2`, `both together` or `both in turn`. The numbers expected by chance come from displacing one color. For particles that are trapped together, the correlation of their steps is given: a value close to 1 means that they are attached, or that one particle is visible in both channels.
+**Two colors.** One XY offset is used for all movies, and the interface is at z = 0 in both colors. Traps are listed as `only color 1`, `only color 2`, `both together` or `both in turn`. The numbers expected by chance come from displacing one color.
+
+*Leak between the channels.* Bright particles of color 2 can also be visible in channel 1, and are then tracked as if they were particles of color 1. `multicolor.removeGhosts` measures the leak and removes these traces: they follow a particle of color 2 and are not brighter than the leak. The printed summary gives the leak and the number of removed traces. Set `p.ghostLeak = 0` to switch this off, or give the value from a sample with only color 2. A faint particle of color 1 that is always together with a bright one of color 2 is removed too.
+
+*Which color is captured.* `interface_concentration` shows, for each color, the particles near the interface that are in a trap or still moving, the concentration against height, and how far the moving particles travel along X and Y. If the field changes during the movie, set `p.phases`, for example `[0 5 10]`, to separate the parts.
+
+*Sequence of particles in a trap (bits).* Particles in one trap are too close to be tracked separately, but each one adds its intensity. A color that appears in a trap, or a lasting step up of its intensity, is therefore one more particle. The order is written as `1-1-2`, or `1+2` if both colors arrive together. `bits_...` shows examples with the intensity, the particles in order of arrival, and the tracks that enter the trap. `bits_summary` shows all traps with more than one particle. The column `seen` in the `trap_sequences` table tells if a particle was tracked on its way into the trap at that moment. Two particles that arrive as one cluster count as one.
 
 | Folder | Content |
 | --- | --- |

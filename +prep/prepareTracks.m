@@ -1,7 +1,7 @@
 function data = prepareTracks(file,p)
 %PREPARETRACKS does all preprocessing of one dataset:
 %   load, find immobile particles, align movies, reconnect traces and
-%   exclude the immobile particles.
+%   exclude the immobile particles, and put t = 0 at field on.
 %   The result is stored next to the figures and reused as long as neither
 %   the data nor the preprocessing settings change.
 %   data.tracks   : localizations used in the analysis
@@ -15,11 +15,11 @@ function data = prepareTracks(file,p)
 
     isPrep = startsWith(fieldnames(p),{'stitch','align','immobile','interface','movies'});
     names  = fieldnames(p);
-    key    = jsonencode({rmfield(p,names(~isPrep)),source.bytes,source.datenum});
+    key    = jsonencode({'with intensity',rmfield(p,names(~isPrep)),source.bytes,source.datenum});
     if isfile(cache)
         S = load(cache);
         if isfield(S,'key') && strcmp(S.key,key)
-            data = S.data;
+            data = prep.alignTime(S.data,p);
             fprintf('%s: using the prepared tracks\n',name);
             return
         end
@@ -36,4 +36,5 @@ function data = prepareTracks(file,p)
     fprintf('%s: %d traces, %d after reconnecting, %d after excluding immobile particles\n',...
         name,data.info.nTraces);
     save(cache,'data','key');
+    data = prep.alignTime(data,p);
 end

@@ -7,7 +7,8 @@ names = {'color 1','color 2'};  % names in the figures
 
 p = defaultSettings();
 p.particleRadius = [30e-9 30e-9]; % m, color 1 and color 2
-p.fieldOff       = 10;          % s
+p.fieldOff       = 10;          % s, time the field is on
+p.phases         = [0 10];      % s, [0 5 10] if the field changes after 5 s
 p.colorAlign     = 'pattern';   % 'pattern', 'immobile', 'fixed' or 'none'
 
 %% Analysis of both colors
@@ -18,6 +19,6 @@ pipeline.density(data,p);
 data = pipeline.trapping(data,p);
 data = pipeline.velocityField(data,p);
 
-%% Traps with one or both colors
-traps = pipeline.compareColors(data,p);
+%% Which color is captured, and the order of the particles in each trap
+[traps,bits] = pipeline.compareColors(data,p);
 io.saveSettings(data,p);
