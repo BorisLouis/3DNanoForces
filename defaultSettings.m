@@ -115,7 +115,7 @@ p.violinBins     = 60;
 %% Comparison of conditions
 p.compareBinT    = 0.1;       % time bin
 p.bulkRange      = [-2500 -1000]; % z range where the concentration of free particles is measured
-p.bulkTime       = 1;         % in this time after the field is switched on
+p.bulkTime       = 0.1;       % in this time after the field is switched on, short because strong traps empty the liquid within a second
 p.releaseMargin  = 0.5;       % particles in a trap this long before the field is off are followed after it
 p.stuckTime      = 2;         % a particle still in the trap this long after the field is off is stuck
 

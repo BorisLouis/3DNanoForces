@@ -48,7 +48,7 @@ All settings, with their units and meaning, are in `defaultSettings.m`. Change a
 
 At some voltages and frequencies the particles are not held at a point but on a line, along which they slide. With `p.trapCriterion = 'line'` such a particle counts as one event. A particle held at a point is found as before, so all conditions can be compared.
 
-The concentration is measured away from the interface just after the field is switched on. It differs between sessions, so compare sessions with the normalized values only.
+The concentration is measured away from the interface in the first 0.1 s (`p.bulkTime`), because strong traps empty the liquid within a second. With few particles (60 nm) it is not precise. It differs between sessions, so compare sessions with the normalized values only.
 
 **Two colors.** One XY offset is used for all movies, and the interface is at z = 0 in both colors. Traps are listed as `only color 1`, `only color 2`, `both together` or `both in turn`. The numbers expected by chance come from displacing one color.
 
