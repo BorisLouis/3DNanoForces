@@ -6,6 +6,7 @@ function data = trapping(data,p)
     for d = 1:numel(data)
         data(d).mask = analysis.trapMask(data(d).tracks,p);
         E            = analysis.findTrapEvents(data(d).tracks,data(d).mask,p);
+        E            = analysis.dropStuck(E,data(d),p);
         control      = data(d).tracks;                      %same search away from the interface
         control.z    = control.z+p.trapControl;
         nFalse       = height(analysis.findTrapEvents(control,data(d).mask,p));

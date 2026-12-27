@@ -11,8 +11,10 @@ function data = removeGhosts(data,p)
 %   leak and is kept.
 %   p.ghostLeak : intensity in channel 1 / intensity in channel 2, 'auto'
 %       (median of the traces that are always together) or 0 to keep all.
-%   data(1).info.ghosts holds the leak and the number of removed traces.
+%   data(1).info.ghosts holds the leak and the number of removed traces,
+%   data(1).ghosts the removed traces.
     data(1).info.ghosts = struct('leak',0,'removed',0,'traces',numel(unique(data(1).tracks.trace)));
+    for c = 1:2, data(c).ghosts = data(c).tracks([],:); end
     if isequal(p.ghostLeak,0), return, end
     A = data(1).tracks; B = [data(2).tracks; data(2).immobile];
     ratio   = intensityRatio(A,B(~isnan(B.intensity),:),p);
@@ -31,6 +33,7 @@ function data = removeGhosts(data,p)
     data(1).info.ghosts.leak    = leak;
     data(1).info.ghosts.removed = sum(ghost);
     data(1).tracks = A(~ghost(n),:);
+    data(1).ghosts = A(ghost(n),:);
     fprintf(['%.0f%% of the intensity of color 2 leaks into channel 1: %d of %d traces of color 1 ' ...
         'are particles of color 2 and are removed\n'],100*leak,sum(ghost),numel(ghost));
 end

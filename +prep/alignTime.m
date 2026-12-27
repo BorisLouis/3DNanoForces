@@ -33,7 +33,8 @@ function data = alignTime(data,p)
 end
 
 function data = shiftTime(data,movies,delay)
-    for name = {'tracks','immobile'}
+    names = intersect({'tracks','immobile','ghosts'},fieldnames(data));
+    for name = names(:)'
         [~,k] = ismember(data.(name{1}).movie,movies);
         data.(name{1}).time = data.(name{1}).time-reshape(delay(k),[],1);
     end

@@ -18,19 +18,17 @@ function fig = bitSummary(data,traps,bits,p)
         end
     end
     set(ax,'YTick',1:numel(more),'YTickLabel',traps.sequence(more),'YLim',[0 numel(more)+1],'XLim',[p.fieldOn p.fieldOff],'FontSize',8);
-    plots.fieldLines(ax,p); xlabel(ax,'Time since field on (s)'); title(ax,'Traps with more than one particle (dot = arrival)');
+    plots.fieldLines(ax,p); xlabel(ax,'Time since field on (s)'); title(ax,'Traps with particles stored together (dot = arrival)');
 
     ax = nexttile(tl);
     [sequence,~,k] = unique(traps.sequence); n = accumarray(k,1);
     [n,o] = sort(n); sequence = sequence(o);
     barh(ax,n,'FaceColor',[0.4 0.4 0.4]); set(ax,'YTick',1:numel(n),'YTickLabel',sequence,'FontSize',8);
-    xlabel(ax,'Traps'); title(ax,sprintf('Sequences (%d traps, %d movies)',height(traps),numel(data(1).info.movies)));
+    xlabel(ax,'Traps'); title(ax,sprintf('Particles stored together (%d traps, %d movies)',height(traps),numel(data(1).info.movies)));
 
     ax = nexttile(tl); follow = zeros(2);
-    for i = 1:height(traps)
-        c = bits.color(bits.row == i & bits.change > 0);
-        follow = follow+histcounts2(c(1:end-1),c(2:end),0.5:2.5,0.5:2.5);
-    end
+    on = bits.change > 0 & bits.onto > 0;
+    follow = follow+histcounts2(bits.onto(on),bits.color(on),0.5:2.5,0.5:2.5);
     imagesc(ax,follow); colormap(ax,flipud(gray)*0.6+0.4); axis(ax,'image');
     for i = 1:2, for j = 1:2, text(ax,j,i,sprintf('%d',follow(i,j)),'HorizontalAlignment','center','FontSize',16); end, end
     set(ax,'XTick',1:2,'XTickLabel',names,'YTick',1:2,'YTickLabel',names,'TickLabelInterpreter','none');

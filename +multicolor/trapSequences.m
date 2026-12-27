@@ -1,32 +1,52 @@
 function [traps,bits] = trapSequences(traps,data,p)
-%TRAPSEQUENCES order in which particles arrive in each trap, such as 1-1-2
+%TRAPSEQUENCES particles that are stored together in each trap, such as 1-1-2
 %   Particles in one trap are too close to be tracked separately, but every
 %   extra particle adds its intensity to the spot. An arrival is therefore
 %   the moment a color appears in a trap, or a lasting step up of its
 %   intensity. Both must be at least p.bitStep times the intensity of a
 %   free particle of that color.
+%   A particle has left when it is not seen for p.bitGap. Time in which
+%   another moving particle is close enough to hide it does not count, but
+%   after p.bitHidden it has always left.
+%   An immobile particle that was there from the start is not a bit.
 %   traps : gets the columns
-%       sequence : colors in order of arrival while the field is on. Colors
-%                  that arrive together (within p.bitTogether) are written 1+2
-%       nBits    : number of arrivals
+%       sequence : the largest number of particles that were in the trap at
+%                  the same time (for at least p.bitOverlap), as colors in
+%                  order of arrival. Colors that arrive together (within
+%                  p.bitTogether) are written 1+2
+%       nBits    : number of particles in this sequence
+%       history  : content of the trap in time, for example 1 > 1-2 > 2
+%       arrivals : all arrivals, also of particles that did not overlap
 %       kept     : true if no particle left before the field was switched off
 %   bits  : table with one row per change
 %       row (in traps), color, time, change (1 arrival, -1 loss), number (of
 %       particles of this color after it), level (intensity after it),
-%       seen (true if a particle was tracked on its way into the trap)
+%       seen (true if a particle was tracked into the trap, or out of it for
+%       a loss, at that time), onto (color of the last particle that was
+%       still in the trap, 0 if it was empty)
     bits = table('Size',[0 7],'VariableTypes',[repmat({'double'},1,6) {'logical'}],...
         'VariableNames',{'row','color','time','change','number','level','seen'});
     single = arrayfun(@(d) freeIntensity(d.tracks,p),data);
+    dt     = data(1).info.frameTime;
     for i = 1:height(traps)
-        found = arrayfun(@(c) findSteps(multicolor.trapSignal(data,traps(i,:),c,p),single(c),p),1:2,'UniformOutput',false);
-        found{1} = removeLeakSteps(found{1},found{2},p.ghostFactor*data(1).info.ghosts.leak,p.bitMinFrames*data(1).info.frameTime);
+        found = cell(1,2); stuck = false(1,2);
         for c = 1:2
-            steps  = found{c};
-            number = 0;
+            sites    = data(c).info.immobileSites;
+            stuck(c) = any(sites.movie == traps.movie(i) & hypot(sites.x-traps.x(i),sites.y-traps.y(i)) <= p.trapRadius);
+            [S,masked] = multicolor.trapSignal(data,traps(i,:),c,p);
+            found{c} = findSteps(S,masked,single(c),stuck(c),dt,p);
+        end
+        found{1} = removeLeakSteps(found{1},found{2},p.ghostFactor*data(1).info.ghosts.leak,p.bitMinFrames*dt);
+        for c = 1:2
+            steps = found{c}; number = 0; missing = 0;
             for k = 1:size(steps,1)
-                number = max(number+steps(k,2),steps(k,3) > 0);
+                before = number;
+                if steps(k,2) < 0 && number == 0, missing = missing+1; continue, end %of the immobile particle
+                if steps(k,2) > 0 && missing > 0, missing = missing-1; continue, end
+                number = max(number+steps(k,2),steps(k,3) > 0 & ~stuck(c));
                 if steps(k,3) == 0, number = 0; end
-                seen   = steps(k,2) > 0 && approached(data(c).tracks,traps(i,:),steps(k,1),p);
+                if number == before, continue, end        %dimmer, but still one particle
+                seen   = crossed(data(c).tracks,traps(i,:),steps(k,1),steps(k,2),p);
                 bits(end+1,:) = {i,c,steps(k,1),steps(k,2),number,steps(k,3),seen}; %#ok<AGROW>
             end
         end
@@ -34,17 +54,47 @@ function [traps,bits] = trapSequences(traps,data,p)
     bits = sortrows(bits,{'row','time'});
     traps.sequence = strings(height(traps),1);
     traps.nBits    = zeros(height(traps),1);
+    traps.history  = strings(height(traps),1);
+    bits.onto      = zeros(height(bits),1);
+    traps.arrivals = zeros(height(traps),1);
     traps.kept     = false(height(traps),1);
     for i = 1:height(traps)
-        b = bits(bits.row == i,:); in = b(b.change > 0,:);
-        for k = 1:height(in)
-            sign = '-';
-            if k == 1, sign = ''; elseif in.color(k) ~= in.color(k-1) && in.time(k)-in.time(k-1) <= p.bitTogether, sign = '+'; end
-            traps.sequence(i) = traps.sequence(i)+sign+in.color(k);
-        end
-        traps.nBits(i) = height(in);
-        traps.kept(i)  = height(in) > 0 && all(b.change > 0);
+        b = bits(bits.row == i,:);
+        [traps.sequence(i),traps.nBits(i),traps.history(i),bits.onto(bits.row == i)] = stored(b,p);
+        traps.arrivals(i) = sum(b.change > 0);
+        traps.kept(i)     = any(b.change > 0) && all(b.change > 0);
     end
+end
+
+function [sequence,n,history,onto] = stored(b,p)
+    %content of the trap after every change. When one of several particles of
+    %the same color leaves, it is not known which one: the last one is taken out
+    content = zeros(0,2);                                  %color and arrival time
+    onto    = zeros(height(b),1); names = strings(1,0); score = zeros(0,2);
+    until   = [b.time(2:end); p.fieldOff];
+    for k = 1:height(b)
+        if b.change(k) > 0
+            if ~isempty(content), onto(k) = content(end,1); end
+            content(end+1,:) = [b.color(k) b.time(k)]; %#ok<AGROW>
+        else
+            own = find(content(:,1) == b.color(k));
+            content(own(b.number(k)+1:end),:) = [];
+        end
+        if isempty(content) || until(k)-b.time(k) < p.bitOverlap, continue, end
+        name = string(content(1,1));
+        for j = 2:size(content,1)
+            sign = '-';
+            if content(j,1) ~= content(j-1,1) && content(j,2)-content(j-1,2) <= p.bitTogether, sign = '+'; end
+            name = name+sign+content(j,1);
+        end
+        names(end+1) = name; score(end+1,:) = [size(content,1) numel(unique(content(:,1)))]; %#ok<AGROW>
+    end
+    [sequence,n,history] = deal("",0,strjoin(names,' > '));
+    if isempty(names)                                      %only short visits
+        first = find(b.change > 0,1); if isempty(first), return, end
+        [sequence,n,history] = deal(string(b.color(first)),1,string(b.color(first))); return
+    end
+    [~,o] = sortrows(score,'descend'); sequence = names(o(1)); n = score(o(1),1);
 end
 
 function single = freeIntensity(T,p)
@@ -54,20 +104,38 @@ function single = freeIntensity(T,p)
     single  = median(accumarray(n,T.intensity,[],@median));
 end
 
-function steps = findSteps(S,single,p)
+function steps = findSteps(S,masked,single,stuck,dt,p)
     %[time, change, level] of the appearance, the intensity steps and the loss
     steps = zeros(0,3);
     S     = S(S.time >= p.fieldOn & S.time <= p.fieldOff,:);
     if height(S) < p.bitMinFrames, return, end
-    stay  = cumsum([1; diff(S.time) > p.bitGap]);          %not seen for longer: it left
+    %time without the particle, not counting time in which it can be hidden
+    hidden = @(from,to) sum(masked > from & masked < to)*dt;
+    after  = [S.time(2:end); p.fieldOff];
+    gap    = after-S.time-dt;
+    left   = gap > p.bitHidden | gap-arrayfun(hidden,S.time,after) > p.bitGap;
+    if stuck, left(:) = false; end                      %the immobile particle does not leave
+    stay   = cumsum([1; left(1:end-1)]);
     for s = find(accumarray(stay,1) >= p.bitMinFrames)'
-        t     = S.time(stay == s);
-        v     = movmedian(S.intensity(stay == s),5);
+        now = stay == s; t = S.time(now); x = S.intensity(now); weak = S.leak(now);
+        ok = ~isnan(x);
+        if ~any(ok), x(:) = single*~any(weak);             %seen, but no intensity measured
+        elseif sum(ok) < p.bitMinFrames, x(:) = median(x(ok)); %too few to find steps
+        else                                               %steps from measured intensities only
+            limits = t([1 end]); t = t(ok); x = x(ok); weak = weak(ok); t([1 end]) = limits;
+        end
+        v     = movmedian(x,5);
         edges = split(v,1,numel(v),single,p);
         level = arrayfun(@(a,b) median(v(a:b)),edges(1:end-1),edges(2:end)-1);
-        level(level < p.bitStep*single) = 0;               %nothing there, or only a leak
-        level = [0; level; 0]; time = [t(edges(1:end-1)); t(end)];
-        if t(end) >= p.fieldOff-p.bitGap, level(end) = level(end-1); end
+        limit = arrayfun(@(a,b) median(weak(a:b)),edges(1:end-1),edges(2:end)-1);
+        for k = 1:numel(level)
+            if level(k) >= max(p.bitStep*single,limit(k)), continue, end
+            %nothing there or only a leak, unless a particle that was there
+            %is too weak to be seen next to the leak
+            if k > 1 && level(k-1) > 0 && level(k-1) < limit(k), level(k) = level(k-1); else, level(k) = 0; end
+        end
+        level = [0; level; 0]; time = [t(edges(1:end-1)); t(end)]; %#ok<AGROW>
+        if ~left(find(now,1,'last')), level(end) = level(end-1); end
         for k = 2:numel(level)
             if level(k) ~= level(k-1)
                 if level(k) > level(k-1)                   %first moment it is really there
@@ -78,6 +146,7 @@ function steps = findSteps(S,single,p)
             end
         end
     end
+    if stuck && ~isempty(steps), steps(1,:) = []; end      %the immobile particle itself
 end
 
 function one = removeLeakSteps(one,two,leak,tolerance)
@@ -106,14 +175,16 @@ function edges = split(v,first,last,single,p)
     edges = [a; c(2:end)];
 end
 
-function seen = approached(T,trap,time,p)
-    %a trace that comes from outside the trap and gets into it around this time
+function seen = crossed(T,trap,time,change,p)
+    %a trace that gets into the trap from outside around this time, or for a
+    %loss (change < 0) one that goes from the trap to outside
     T    = T(T.movie == trap.movie & abs(T.time-time) <= p.bitApproach,:);
     d    = hypot(T.x-trap.x,T.y-trap.y);
     in   = d <= p.trapRadius & abs(T.z) <= p.trapHeight; out = d > 2*p.trapRadius | T.z < -2*p.trapHeight;
     seen = false;
     for id = unique(T.trace(in))'
         t = T.trace == id;
-        seen = seen || any(T.time(t & out) < max(T.time(t & in)));
+        if change > 0, seen = seen || any(T.time(t & out) < max(T.time(t & in)));
+        else,          seen = seen || any(T.time(t & out) > min(T.time(t & in))); end
     end
 end

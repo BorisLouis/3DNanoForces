@@ -43,6 +43,7 @@ p.immobileRadius   = 300;     % size of the place they stay in
 p.immobileStart    = 1;       % they are there within this time
 p.immobilePresence = 0.5;     % and in at least this fraction of the movie
 p.immobileBlock    = 0.5;     % time blocks used to calculate that fraction
+p.stuckSeen        = 0.25;    % a trapping event at such a place is the immobile particle itself if that is seen separately in less than this fraction of the event
 p.immobileInside   = 0.8;     % fraction of a trace that must be at that place
 
 %% Trapping
@@ -130,7 +131,10 @@ p.bitStep        = 0.4;       % least intensity of a particle in a trap, relativ
 p.bitRelative    = 0.2;       % least step relative to the intensity already in the trap
 p.bitNoise       = 1.5;       % and relative to the noise
 p.bitTogether    = 0.1;       % colors that arrive within this time arrive together, written 1+2
-p.bitGap         = 1;         % a color that is not seen for longer than this has left the trap
+p.bitGap         = 0.3;       % a particle that is not seen for longer than this has left the trap (alone in a trap, it is never missed that long)
+p.bitMask        = 1500;      % but time with another moving particle of the same color within this distance does not count, it can hide the trapped one,
+p.bitHidden      = 1;         % at most this long
+p.bitOverlap     = 0.25;      % particles only form a sequence if they are in the trap together for at least this long
 p.bitRange       = 4000;      % distance to the trap shown in the examples
 p.bitApproach    = 1;         % an arrival is confirmed if a particle is tracked into the trap within this time
 end
