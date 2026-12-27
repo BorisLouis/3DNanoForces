@@ -8,8 +8,7 @@ allFigures = true;                  % false: only the comparison, much faster
 p = defaultSettings();
 p.fieldOff    = 20;             % s
 p.fieldDelay  = 'firstSeen';    % nothing is visible before the field is switched on
-p.immobileEnd = 1;              % s
-p.trapCriterion = 'line';       % at some voltages and frequencies particles slide along lines
+p.immobileEnd = 5;              % s
 
 %% Analysis of every dataset
 sets = io.findDatasets(folder);

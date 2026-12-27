@@ -16,6 +16,7 @@ function compareConditions(sets,results,folder,p)
         T.(f{1})           = arrayfun(@(R) mean(R.(f{1}),'omitnan'),results)';
         T.([f{1} '_sem'])  = arrayfun(@(R) std(R.(f{1}),'omitnan')/sqrt(numel(R.rate)),results)';
     end
+    T.sliding = arrayfun(@(R) mean(R.sliding(:)),results)';     %at the same time, mean while the field is on
     writetable(T,[io.outputName(source(folder,'all_series'),'summary',p) '.csv']);
     disp(removevars(T,'file'))
 end

@@ -1,4 +1,4 @@
-function events = findTrapEvents(tracks,mask,p)
+function events = findTrapEvents(tracks,mask,p,array)
 %FINDTRAPEVENTS finds when and where particles get trapped at the interface
 %   A particle is trapped while it is within p.trapHeight of the interface
 %   and, depending on p.trapCriterion:
@@ -8,7 +8,8 @@ function events = findTrapEvents(tracks,mask,p)
 %                  slide, such as the edge of an electrode
 %       'mask'     it is over a trapping area, see analysis.trapMask
 %       'either'   one of both
-%   for at least p.trapMinFrames frames. Interruptions of up to
+%   for at least p.trapMinFrames frames. With an array (analysis.findTrapArray)
+%   it must also be at one of the traps of the array. Interruptions of up to
 %   p.trapMaxBreak frames are bridged. A particle that is trapped again
 %   within p.rejoinTime without leaving the interface, for instance while it
 %   slides along an electrode, stays one event at its first position.
@@ -20,6 +21,8 @@ function events = findTrapEvents(tracks,mask,p)
 %       firstRow, lastRow : rows in tracks
     T = tracks;
     near     = abs(T.z) <= p.trapHeight;
+    useArray = nargin > 3 && ~isempty(array);
+    if useArray, near = near & analysis.atTrap(T.x,T.y,array,p.arrayMargin*p.arrayRadius); end
     confined = isConfined(T,p);
     switch p.trapCriterion
         case 'confined', inTrap = near & confined;
@@ -56,6 +59,7 @@ function events = findTrapEvents(tracks,mask,p)
         events(i,:) = {T.trace(r(1)),T.movie(r(1)),median(T.x(r)),median(T.y(r)),median(T.z(r)),...
             T.time(rows(i,1)),T.time(rows(i,2)),logical(rows(i,3)),logical(rows(i,4)),rows(i,1),rows(i,2)};
     end
+    if useArray, events = events(analysis.atTrap(events.x,events.y,array,p.arrayRadius),:); end
     events = events(events.tStart >= p.fieldOn & events.tStart <= p.fieldOff,:);
     events = rejoinEvents(events,T,p);
 end
